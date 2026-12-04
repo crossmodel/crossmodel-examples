@@ -1,4 +1,8 @@
-# CrossModel Example repository
+<br/>
+<div align="center">
+   <img src="./docs/img/crossmodel-logo.svg" alt="CrossModel Logo" style="width: 400px;" />
+   <h3>CrossModel Example repository</h3>
+</div>
 
 This repository contains ready-made [CrossModel](https://www.crossmodel.io/) workspaces and templates.
 Each example lives on its own branch: a complete workspace you can open in CrossModel, or read to see how a feature is used.
