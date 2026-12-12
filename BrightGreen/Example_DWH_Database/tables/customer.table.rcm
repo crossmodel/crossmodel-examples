@@ -1,0 +1,49 @@
+table:
+  id: customer
+  name: "customer"
+  description: "One row per customer. Implements the Customer entity of Example DWH"
+  realizes: example-dwh.Customer
+  columns:
+    - id: customer_id
+      name: "customer_id"
+      datatype: "INTEGER"
+      mandatory: true
+      identity: true
+    - id: customer_name
+      name: "customer_name"
+      realizes: example-dwh.Customer.Name
+      datatype: "VARCHAR"
+      length: 100
+      mandatory: true
+    - id: email
+      name: "email"
+      realizes: example-dwh.Customer.Email
+      datatype: "VARCHAR"
+      length: 100
+    - id: country
+      name: "country"
+      realizes: example-dwh.Customer.Country
+      datatype: "VARCHAR"
+      length: 50
+    - id: credit_limit
+      name: "credit_limit"
+      realizes: example-dwh.Customer.CreditLimit
+      datatype: "DECIMAL"
+      precision: 10
+      scale: 2
+      defaultValue: "0"
+  primaryKey:
+    - id: pk_customer
+      name: "pk_customer"
+      columns:
+        - customer_id
+  indexes:
+    - id: ix_customer_email
+      name: "ix_customer_email"
+      unique: true
+      columns:
+        - email
+  checks:
+    - id: ck_customer_credit_limit
+      name: "ck_customer_credit_limit"
+      expression: "{{credit_limit}} >= 0"

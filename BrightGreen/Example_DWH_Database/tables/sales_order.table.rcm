@@ -1,0 +1,46 @@
+table:
+  id: sales_order
+  name: "sales_order"
+  description: "One row per sales order. Implements the SalesOrder entity of Example DWH"
+  realizes: example-dwh.SalesOrder
+  columns:
+    - id: sales_order_id
+      name: "sales_order_id"
+      datatype: "INTEGER"
+      mandatory: true
+      identity: true
+    - id: order_date
+      name: "order_date"
+      realizes: example-dwh.SalesOrder.OrderDate
+      datatype: "DATE"
+      mandatory: true
+    - id: total_amount
+      name: "total_amount"
+      realizes: example-dwh.SalesOrder.TotalAmount
+      datatype: "DECIMAL"
+      precision: 10
+      scale: 2
+      mandatory: true
+    - id: customer_id
+      name: "customer_id"
+      realizes: example-dwh.SalesOrder.CustomerId
+      datatype: "INTEGER"
+      mandatory: true
+  primaryKey:
+    - id: pk_sales_order
+      name: "pk_sales_order"
+      columns:
+        - sales_order_id
+  foreignKeys:
+    - id: fk_sales_order_customer
+      name: "fk_sales_order_customer"
+      realizes: example-dwh.CustomerSalesOrder
+      referencedTable: customer
+      columns:
+        - child: customer_id
+          parent: customer_id
+  indexes:
+    - id: ix_sales_order_customer_id
+      name: "ix_sales_order_customer_id"
+      columns:
+        - customer_id

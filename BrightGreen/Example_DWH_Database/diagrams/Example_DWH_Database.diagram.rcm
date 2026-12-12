@@ -1,0 +1,29 @@
+relationalDiagram:
+  id: Example_DWH_Database
+  nodes:
+    tableNodes:
+      - id: customerNode
+        table: customer
+        x: 420
+        y: 40
+        width: 220
+        height: 200
+      - id: sales_orderNode
+        table: sales_order
+        x: 40
+        y: 40
+        width: 220
+        height: 180
+    viewNodes:
+      - id: customer_order_totalsNode
+        view: customer_order_totals
+        x: 420
+        y: 320
+        width: 220
+        height: 160
+  edges:
+    foreignKeyEdges:
+      - id: fk_sales_order_customerEdge
+        foreignKey: sales_order.fk_sales_order_customer
+        sourceNode: sales_orderNode
+        targetNode: customerNode

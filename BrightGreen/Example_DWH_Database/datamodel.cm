@@ -1,0 +1,12 @@
+datamodel:
+  id: Example_DWH_Database
+  name: "Example DWH Database"
+  description: "The physical tables and views that implement the Example DWH logical model in the warehouse database"
+  type: relational
+  version: 1.0.0
+  dependencies:
+    - datamodel: example-dwh
+      version: 1.0.0
+  crossmodel:
+    edition: professional
+    version: 1

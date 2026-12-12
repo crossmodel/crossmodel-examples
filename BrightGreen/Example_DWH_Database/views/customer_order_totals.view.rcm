@@ -1,0 +1,25 @@
+view:
+  id: customer_order_totals
+  name: "customer_order_totals"
+  description: "Number of orders and total amount ordered per customer, for reporting"
+  columns:
+    - id: customer_id
+      name: "customer_id"
+      datatype: "INTEGER"
+    - id: customer_name
+      name: "customer_name"
+      datatype: "VARCHAR"
+      length: 100
+    - id: order_count
+      name: "order_count"
+      datatype: "INTEGER"
+    - id: total_amount
+      name: "total_amount"
+      datatype: "DECIMAL"
+      precision: 12
+      scale: 2
+  query: |
+    SELECT c.customer_id, c.customer_name, COUNT(o.sales_order_id) AS order_count, SUM(o.total_amount) AS total_amount
+    FROM customer c
+    LEFT JOIN sales_order o ON o.customer_id = c.customer_id
+    GROUP BY c.customer_id, c.customer_name

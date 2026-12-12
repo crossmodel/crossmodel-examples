@@ -2,6 +2,25 @@
 
 BrightGreen is a sample CrossModel workspace that demonstrates data modeling across multiple source systems and a data warehouse layer.
 
+## This branch: `examples/data-modeling/relational`
+
+The finished workspace of the CrossModel knowledge base's relational modeling tutorial. In
+CrossModel, clone it from the welcome page under **Tutorials & Examples**:
+`examples` -> `data-modeling` -> `relational`.
+
+It adds one data model to `BrightGreen`, **Example DWH Database** (`Example_DWH_Database/`), of type
+`relational`: the physical tables and view that implement part of the Example DWH logical model.
+
+- **Tables:** `customer`, `sales_order`, each with columns, a primary key and an index; `customer` has a
+  check constraint, `sales_order` a foreign key to `customer`
+- **View:** `customer_order_totals`, orders and amount per customer
+- **Diagram:** `Example_DWH_Database.diagram.rcm`
+- **Lineage:** each table `realizes` its Example DWH entity, most columns their attribute, and the foreign key
+  the `CustomerSalesOrder` relationship, through the data model's dependency on `example-dwh`
+
+Relational files end in `.rcm`, against `.cm` for the logical tier and `.ccm` for the conceptual one.
+Requires CrossModel v1.28.0 or later.
+
 ## Models
 
 | Data Model | Location | Description |
