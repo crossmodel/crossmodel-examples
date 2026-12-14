@@ -4,7 +4,7 @@ entityDefinition:
     extends: Entity
     attributes:
       - id: RecordID
-        name: "RecordID"
+        name: "Record ID"
         datatype: "Integer"
     identifiers:
       - id: Primary_Identifier
