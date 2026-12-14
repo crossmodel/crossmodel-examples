@@ -1,6 +1,6 @@
 entity:
   id: SalesOrderLine
-  name: "SalesOrderLine"
+  name: "Sales Order Line"
   description: "Represents an individual line item within a sales order"
   attributes:
   - id: ^id
@@ -39,7 +39,7 @@ entity:
     mandatory: true
   identifiers:
   - id: SalesOrderLinePrimaryKey
-    name: "SalesOrderLine Primary Key"
+    name: "Sales Order Line Primary Key"
     primary: true
     attributes:
     - ^id
