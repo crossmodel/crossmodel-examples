@@ -1,9 +1,9 @@
 entityDefinition:
     id: Formal_entity
-    name: "Formal_entity"
+    name: "Formal Entity"
     attributes:
       - id: Record_source
-        name: "Record_source"
+        name: "Record Source"
         description: "Defines the origin of the record"
         datatype: "Text"
         length: 1024
