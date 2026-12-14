@@ -1,6 +1,6 @@
 entityDefinition:
-    id: Historical_entity
-    name: "Historical entity"
+    id: Historized_entity
+    name: "Historized entity"
     extends: Formal_entity
     attributes:
       - id: Functional_begin_date
