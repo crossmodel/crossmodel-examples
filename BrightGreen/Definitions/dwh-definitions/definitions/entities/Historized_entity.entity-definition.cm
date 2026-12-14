@@ -1,14 +1,14 @@
 entityDefinition:
     id: Historized_entity
-    name: "Historized entity"
+    name: "Historized Entity"
     extends: Formal_entity
     attributes:
       - id: Functional_begin_date
-        name: "Functional_begin_date"
+        name: "Functional Begin Date"
         datatype: "DateTime"
         mandatory: true
       - id: Functional_end_date
-        name: "Functional_end_date"
+        name: "Functional End Date"
         datatype: "DateTime"
     customProperties:
       - id: Materialize
