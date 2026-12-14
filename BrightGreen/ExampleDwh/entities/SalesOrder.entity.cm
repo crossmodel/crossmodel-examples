@@ -1,6 +1,6 @@
 entity:
     id: SalesOrder
-    name: "SalesOrder"
+    name: "Sales Order"
     description: "Represents a sales order placed by a customer"
     type: dwh-definitions.Formal_entity
     attributes:
@@ -26,7 +26,7 @@ entity:
         mandatory: true
     identifiers:
       - id: SalesOrderPrimaryKey
-        name: "SalesOrder Primary Key"
+        name: "Sales Order Primary Key"
         primary: true
         attributes:
           - ^id
