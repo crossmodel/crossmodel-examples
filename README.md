@@ -88,6 +88,8 @@ The **Type** and **Object** columns are the values to pick in the CrossGenerate 
   - Decimal → `DECIMAL(precision, scale)`, `DECIMAL(18, 2)` when they are not modelled.
   - Text → `VARCHAR(length)`. Without a length it is `VARCHAR(MAX)`, except in a primary key: an index cannot contain `VARCHAR(MAX)`, so key columns get `VARCHAR(255)`.
   - Primary key columns are always `NOT NULL`.
+  - The pipeline (`pipeline.json`) uses the same lengths: a Text attribute without a length gets no length in the copy mappings, and the copy activities have `allowDataTruncation` off, so a value that does not fit fails the run instead of being cut silently.
+- **Subtypes** (`DigitalProduct`, `PhysicalProduct`) repeat the attributes of `Product` with the same length, precision and its primary identifier: the templates read an entity's own attributes and identifiers, not inherited ones.
 - **Expressions** in a mapping are written in SQL. `{{ }}` around attribute references is removed. Without an expression, the first source attribute is used.
 - **Aggregation**: CrossModel mappings have no group-by field. `entity_mapping.sql` treats a target attribute as an aggregate when its expression contains `COUNT(`, `COUNT_BIG(`, `SUM(`, `AVG(`, `MIN(`, `MAX(` or `STRING_AGG(`. When there is one, all other columns go into the `GROUP BY`.
 - **Joins**: the source with `join: from` becomes the `FROM` clause. The other sources become `LEFT JOIN`, `INNER JOIN`, and so on, with their conditions as `ON ... AND ...`.

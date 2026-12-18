@@ -3,9 +3,9 @@ GO
 
 CREATE TABLE SourceVault.PhysicalProduct (
     ProductID INT NOT NULL,
-    EANCode VARCHAR(MAX),
-    Description VARCHAR(MAX),
-    ItemPrice DECIMAL(18, 2),
+    EANCode VARCHAR(13),
+    Description VARCHAR(255),
+    ItemPrice DECIMAL(8, 2),
     WidthInCm INT,
     LengthInCm INT,
     HeightInCm INT,

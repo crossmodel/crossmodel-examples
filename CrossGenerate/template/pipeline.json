@@ -82,7 +82,6 @@
       "Binary": "ByteArray",
       "Location": "String"
    } -%}
-{%- set defaultTextLength        = 100 -%}
 {%- set defaultDecimalPrecision  = 18 -%}
 {%- set defaultDecimalScale      = 2 -%}
 {#- ======================== COLLECT SOURCE ENTITIES ======================= -#}
@@ -99,11 +98,13 @@
    {%- endfor -%}
 {%- endfor -%}
 {#- ============================== MACROS ================================== -#}
-{#- Physical type properties of an attribute, e.g. "physicalType":"varchar","length":"100" -#}
+{#- Physical type properties of an attribute, e.g. "physicalType":"varchar","length":"250".
+    Text without a length in the model gets no length: the table templates make it
+    VARCHAR(MAX) (sql_types.njk), so the pipeline must not cut it to a fixed size. -#}
 {%- macro physicalType(attribute) -%}
 "physicalType":"{{ sqlTypeMap[attribute.datatype] or "varchar" }}"
-{%- if attribute.datatype == "Text" or attribute.datatype == "Binary" or attribute.datatype == "Location" -%}
-,"length":"{{ attribute.length or defaultTextLength }}"
+{%- if (attribute.datatype == "Text" or attribute.datatype == "Binary" or attribute.datatype == "Location") and attribute.length -%}
+,"length":"{{ attribute.length }}"
 {%- elif attribute.datatype == "Decimal" -%}
 ,"precision":{{ attribute.precision or defaultDecimalPrecision }},"scale":{{ attribute.scale or defaultDecimalScale }}
 {%- endif -%}
@@ -112,7 +113,7 @@
 {%- macro sqlType(attribute) -%}
 {{ sqlTypeMap[attribute.datatype] or "varchar" }}
 {%- if attribute.datatype == "Text" or attribute.datatype == "Binary" or attribute.datatype == "Location" -%}
-({{ attribute.length or defaultTextLength }})
+({{ attribute.length or "MAX" }})
 {%- elif attribute.datatype == "Decimal" -%}
 ({{ attribute.precision or defaultDecimalPrecision }},{{ attribute.scale or defaultDecimalScale }})
 {%- endif -%}
@@ -192,7 +193,7 @@
 {%- macro typeConversionSettings() -%}
 "typeConversion":true,
 "typeConversionSettings":{
-   "allowDataTruncation":true,
+   "allowDataTruncation":false,
    "treatBooleanAsNumber":false
 }
 {%- endmacro -%}

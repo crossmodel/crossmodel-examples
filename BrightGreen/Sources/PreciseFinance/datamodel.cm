@@ -5,5 +5,5 @@ datamodel:
     type: logical
     version: 1.0.0
     crossmodel:
-        edition: team
-        version: 0
+        edition: professional
+        version: 1

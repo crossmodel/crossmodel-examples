@@ -63,10 +63,10 @@ The committed `CrossGenerate/target/` folder is the expected output. After gener
 - Check these in the Preview or the diff:
   - **Row 1:** `SalesOrderLine.sql` has `PRIMARY KEY (SalesOrderID, ProductID)`.
   - **Rows 1–3:** no file contains `DECIMAL(, )`. Decimals without precision become `DECIMAL(18, 2)`.
-  - **Row 3:** `CustomerWithOrderCount.sql` has `Customer_ID VARCHAR(255) NOT NULL`. `OrderWithCustomerData.sql` has `CustomerName VARCHAR(250)`.
+  - **Row 3:** `CustomerWithOrderCount.sql` has `Customer_ID INT NOT NULL`. `OrderWithCustomerData.sql` has `CustomerName VARCHAR(250)`.
   - **Row 4:** `JuiceERP_CustomerWithOrderCount.sql` ends with `GROUP BY Customer.CustomerID`. `OrderWithCustomerDataMapping.sql` has no `GROUP BY`.
   - **Row 5:** each procedure does `TRUNCATE TABLE` and then `INSERT` inside a transaction.
-  - **Row 8:** `pipeline.json` contains six activities: `staging_salesorder`, `load_salesorder`, `staging_customer`, `load_customer`, `dwh_load_orderwithcustomerdata` and `dwh_load_customerwithordercount`. The two `load_*` sinks have a `TRUNCATE TABLE` pre-copy script.
+  - **Row 8:** `pipeline.json` contains six activities: `staging_customer`, `load_customer`, `staging_salesorder`, `load_salesorder`, `dwh_load_orderwithcustomerdata` and `dwh_load_customerwithordercount`. The two `load_*` sinks have a `TRUNCATE TABLE` pre-copy script.
 - There must be no `source_entities/CustomerWithOrderCount.sql` or `source_entities/OrderWithCustomerData.sql`.
 
 ### Test a template change

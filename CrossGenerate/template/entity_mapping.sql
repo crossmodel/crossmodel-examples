@@ -13,8 +13,8 @@
 {%- for attr in mapping.target.mappings -%}
     {#- Custom expressions are emitted in order; otherwise the first (only) source attribute is used. -#}
     {%- set expression -%}
-        {%- if attr.expressions | length -%}
-            {%- for expr in attr.expressions -%}{{ expr.expression | replace("{{","") | replace("}}","") }}{%- endfor -%}
+        {%- if attr.expression -%}
+            {{ attr.expression | replace("{{","") | replace("}}","") }}
         {%- else -%}
             {{ attr.sources[0].value.$refText }}
         {%- endif -%}
