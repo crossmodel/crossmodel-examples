@@ -4,6 +4,302 @@
 	 "properties":{
 		"activities":[
 		   {
+			  "name":"staging_customer",
+			  "type":"Copy",
+			  "description":"Load Customer seed file into the staging area",
+			  "dependsOn":[],
+			  "policy":{
+                     "timeout":"0.12:00:00",
+                     "retry":0,
+                     "retryIntervalInSeconds":30,
+                     "secureOutput":false,
+                     "secureInput":false
+                  },
+			  "typeProperties":{
+				 "source":{
+					"type":"DelimitedTextSource",
+					"storeSettings":{
+					   "type":"AzureBlobStorageReadSettings",
+					   "recursive":true,
+					   "enablePartitionDiscovery":false
+					},
+					"formatSettings":{
+					   "type":"DelimitedTextReadSettings"
+					},
+					"datasetSettings":{
+                           "annotations":[],
+                           "linkedService":{
+                              "name":"seeds",
+                              "properties":{
+                                 "annotations":[],
+                                 "type":"Lakehouse",
+                                 "typeProperties":{
+                                    "workspaceId":"4beef1d5-1894-43e7-a711-f9aaeb82596a",
+                                    "artifactId": "3333faa3-c704-45e0-b62a-de4415af73dc",
+                                    "rootFolder":"Files"
+                                 }
+                              }
+                           },
+                           "type":"DelimitedText",
+                           "typeProperties":{
+                              "location":{
+                                 "type":"LakehouseLocation",
+                                 "fileName":"seed_customer.csv",
+                                 "folderPath":"seeds"
+                              },
+                              "columnDelimiter":",",
+                              "escapeChar":"\\",
+                              "firstRowAsHeader":true,
+                              "quoteChar":"\""
+                           },
+                           "schema":[]
+                        }
+				 },
+				 "sink":{
+					"type":"FabricSqlDatabaseSink",
+					"preCopyScript":"IF  EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[staging].[customer]') AND type in (N'U'))\nDROP TABLE [staging].[customer]",
+					"writeBehavior":"insert",
+					"sqlWriterUseTableLock":false,
+					"tableOption":"autoCreate",
+					"datasetSettings":{
+                           "annotations":[],
+                           "connectionSettings":{
+                              "name":"xmodel",
+                              "properties":{
+                                 "annotations":[],
+                                 "type":"FabricSqlDatabase",
+                                 "typeProperties":{
+                                    "workspaceId":"4beef1d5-1894-43e7-a711-f9aaeb82596a",
+                                    "artifactId":"352fe98c-9f3f-432b-88e6-d8f9c9d50934"
+                                 },
+                                 "externalReferences":{
+                                    "connection":"97b2f45e-4940-40dd-82fd-b15e20a6f0ff"
+                                 }
+                              }
+                           },
+                           "type":"FabricSqlDatabaseTable",
+                           "schema":[],
+                           "typeProperties":{
+                              "schema":"staging",
+                              "table":"customer"
+                           }
+                        }
+				 },
+				 "enableStaging":false,
+				 "translator":{
+					"type":"TabularTranslator",
+					"mappings":[
+					   {
+						  "source":{
+							 "name":"CustomerID",
+							 "type":"String",
+							 "physicalType":"String"
+						  },
+						  "sink":{
+							 "name":"CustomerID",
+							 "physicalType":"int"
+						  }
+					   },
+					   {
+						  "source":{
+							 "name":"FirstName",
+							 "type":"String",
+							 "physicalType":"String"
+						  },
+						  "sink":{
+							 "name":"FirstName",
+							 "physicalType":"varchar"
+						  }
+					   },
+					   {
+						  "source":{
+							 "name":"LastName",
+							 "type":"String",
+							 "physicalType":"String"
+						  },
+						  "sink":{
+							 "name":"LastName",
+							 "physicalType":"varchar"
+						  }
+					   },
+					   {
+						  "source":{
+							 "name":"DateOfBirth",
+							 "type":"String",
+							 "physicalType":"String"
+						  },
+						  "sink":{
+							 "name":"DateOfBirth",
+							 "physicalType":"date"
+						  }
+					   },
+					   {
+						  "source":{
+							 "name":"EmailAddress",
+							 "type":"String",
+							 "physicalType":"String"
+						  },
+						  "sink":{
+							 "name":"EmailAddress",
+							 "physicalType":"varchar"
+						  }
+					   }
+					],
+					"typeConversion":true,
+                        "typeConversionSettings":{
+                           "allowDataTruncation":false,
+                           "treatBooleanAsNumber":false
+                        }
+				 }
+			  }
+		   },
+		   {
+			  "name":"load_customer",
+			  "type":"Copy",
+			  "description":"Load Customer from the staging area into SourceVault",
+			  "dependsOn":[
+				 {
+					"activity":"staging_customer",
+					"dependencyConditions":[
+					   "Succeeded"
+					]
+				 }
+			  ],
+			  "policy":{
+                     "timeout":"0.12:00:00",
+                     "retry":0,
+                     "retryIntervalInSeconds":30,
+                     "secureOutput":false,
+                     "secureInput":false
+                  },
+			  "typeProperties":{
+				 "source":{
+					"type":"FabricSqlDatabaseSource",
+					"sqlReaderQuery":"SELECT\n    CAST(CustomerID as INT) AS CustomerID,\n    FirstName,\n    LastName,\n    CAST(DateOfBirth as DATE) AS DateOfBirth,\n    EmailAddress\nFROM staging.customer",
+					"queryTimeout":"02:00:00",
+					"partitionOption":"None",
+					"datasetSettings":{
+                           "annotations":[],
+                           "connectionSettings":{
+                              "name":"xmodel",
+                              "properties":{
+                                 "annotations":[],
+                                 "type":"FabricSqlDatabase",
+                                 "typeProperties":{
+                                    "workspaceId":"4beef1d5-1894-43e7-a711-f9aaeb82596a",
+                                    "artifactId":"352fe98c-9f3f-432b-88e6-d8f9c9d50934"
+                                 },
+                                 "externalReferences":{
+                                    "connection":"97b2f45e-4940-40dd-82fd-b15e20a6f0ff"
+                                 }
+                              }
+                           },
+                           "type":"FabricSqlDatabaseTable",
+                           "schema":[],
+                           "typeProperties":{
+                              "schema":"staging",
+                              "table":"customer"
+                           }
+                        }
+				 },
+				 "sink":{
+					"type":"FabricSqlDatabaseSink",
+					"writeBehavior":"insert",
+					"sqlWriterUseTableLock":false,
+					"preCopyScript":"TRUNCATE TABLE [SourceVault].[Customer]",
+					"datasetSettings":{
+                           "annotations":[],
+                           "connectionSettings":{
+                              "name":"xmodel",
+                              "properties":{
+                                 "annotations":[],
+                                 "type":"FabricSqlDatabase",
+                                 "typeProperties":{
+                                    "workspaceId":"4beef1d5-1894-43e7-a711-f9aaeb82596a",
+                                    "artifactId":"352fe98c-9f3f-432b-88e6-d8f9c9d50934"
+                                 },
+                                 "externalReferences":{
+                                    "connection":"97b2f45e-4940-40dd-82fd-b15e20a6f0ff"
+                                 }
+                              }
+                           },
+                           "type":"FabricSqlDatabaseTable",
+                           "schema":[],
+                           "typeProperties":{
+                              "schema":"SourceVault",
+                              "table":"Customer"
+                           }
+                        }
+				 },
+				 "enableStaging":false,
+				 "translator":{
+					"type":"TabularTranslator",
+					"mappings":[
+					   {
+						  "source":{
+							 "name":"CustomerID",
+							 "type":"Int32",
+							 "physicalType":"int"
+						  },
+						  "sink":{
+							 "name":"CustomerID",
+							 "physicalType":"int"
+						  }
+					   },
+					   {
+						  "source":{
+							 "name":"FirstName",
+							 "type":"String",
+							 "physicalType":"varchar"
+						  },
+						  "sink":{
+							 "name":"FirstName",
+							 "physicalType":"varchar"
+						  }
+					   },
+					   {
+						  "source":{
+							 "name":"LastName",
+							 "type":"String",
+							 "physicalType":"varchar"
+						  },
+						  "sink":{
+							 "name":"LastName",
+							 "physicalType":"varchar"
+						  }
+					   },
+					   {
+						  "source":{
+							 "name":"DateOfBirth",
+							 "type":"DateTime",
+							 "physicalType":"date"
+						  },
+						  "sink":{
+							 "name":"DateOfBirth",
+							 "physicalType":"date"
+						  }
+					   },
+					   {
+						  "source":{
+							 "name":"EmailAddress",
+							 "type":"String",
+							 "physicalType":"varchar"
+						  },
+						  "sink":{
+							 "name":"EmailAddress",
+							 "physicalType":"varchar"
+						  }
+					   }
+					],
+					"typeConversion":true,
+                        "typeConversionSettings":{
+                           "allowDataTruncation":false,
+                           "treatBooleanAsNumber":false
+                        }
+				 }
+			  }
+		   },
+		   {
 			  "name":"staging_salesorder",
 			  "type":"Copy",
 			  "description":"Load SalesOrder seed file into the staging area",
@@ -130,13 +426,13 @@
 						  },
 						  "sink":{
 							 "name":"OrderStatus",
-							 "physicalType":"varchar","length":"100"
+							 "physicalType":"varchar"
 						  }
 					   }
 					],
 					"typeConversion":true,
                         "typeConversionSettings":{
-                           "allowDataTruncation":true,
+                           "allowDataTruncation":false,
                            "treatBooleanAsNumber":false
                         }
 				 }
@@ -195,6 +491,7 @@
 					"type":"FabricSqlDatabaseSink",
 					"writeBehavior":"insert",
 					"sqlWriterUseTableLock":false,
+					"preCopyScript":"TRUNCATE TABLE [SourceVault].[SalesOrder]",
 					"datasetSettings":{
                            "annotations":[],
                            "connectionSettings":{
@@ -260,179 +557,35 @@
 						  "source":{
 							 "name":"OrderStatus",
 							 "type":"String",
-							 "physicalType":"varchar","length":"100"
+							 "physicalType":"varchar"
 						  },
 						  "sink":{
 							 "name":"OrderStatus",
-							 "physicalType":"varchar","length":"100"
+							 "physicalType":"varchar"
 						  }
 					   }
 					],
 					"typeConversion":true,
                         "typeConversionSettings":{
-                           "allowDataTruncation":true,
+                           "allowDataTruncation":false,
                            "treatBooleanAsNumber":false
                         }
 				 }
 			  }
 		   },
 		   {
-			  "name":"staging_customer",
-			  "type":"Copy",
-			  "description":"Load Customer seed file into the staging area",
-			  "dependsOn":[],
-			  "policy":{
-                     "timeout":"0.12:00:00",
-                     "retry":0,
-                     "retryIntervalInSeconds":30,
-                     "secureOutput":false,
-                     "secureInput":false
-                  },
-			  "typeProperties":{
-				 "source":{
-					"type":"DelimitedTextSource",
-					"storeSettings":{
-					   "type":"AzureBlobStorageReadSettings",
-					   "recursive":true,
-					   "enablePartitionDiscovery":false
-					},
-					"formatSettings":{
-					   "type":"DelimitedTextReadSettings"
-					},
-					"datasetSettings":{
-                           "annotations":[],
-                           "linkedService":{
-                              "name":"seeds",
-                              "properties":{
-                                 "annotations":[],
-                                 "type":"Lakehouse",
-                                 "typeProperties":{
-                                    "workspaceId":"4beef1d5-1894-43e7-a711-f9aaeb82596a",
-                                    "artifactId": "3333faa3-c704-45e0-b62a-de4415af73dc",
-                                    "rootFolder":"Files"
-                                 }
-                              }
-                           },
-                           "type":"DelimitedText",
-                           "typeProperties":{
-                              "location":{
-                                 "type":"LakehouseLocation",
-                                 "fileName":"seed_customer.csv",
-                                 "folderPath":"seeds"
-                              },
-                              "columnDelimiter":",",
-                              "escapeChar":"\\",
-                              "firstRowAsHeader":true,
-                              "quoteChar":"\""
-                           },
-                           "schema":[]
-                        }
-				 },
-				 "sink":{
-					"type":"FabricSqlDatabaseSink",
-					"preCopyScript":"IF  EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[staging].[customer]') AND type in (N'U'))\nDROP TABLE [staging].[customer]",
-					"writeBehavior":"insert",
-					"sqlWriterUseTableLock":false,
-					"tableOption":"autoCreate",
-					"datasetSettings":{
-                           "annotations":[],
-                           "connectionSettings":{
-                              "name":"xmodel",
-                              "properties":{
-                                 "annotations":[],
-                                 "type":"FabricSqlDatabase",
-                                 "typeProperties":{
-                                    "workspaceId":"4beef1d5-1894-43e7-a711-f9aaeb82596a",
-                                    "artifactId":"352fe98c-9f3f-432b-88e6-d8f9c9d50934"
-                                 },
-                                 "externalReferences":{
-                                    "connection":"97b2f45e-4940-40dd-82fd-b15e20a6f0ff"
-                                 }
-                              }
-                           },
-                           "type":"FabricSqlDatabaseTable",
-                           "schema":[],
-                           "typeProperties":{
-                              "schema":"staging",
-                              "table":"customer"
-                           }
-                        }
-				 },
-				 "enableStaging":false,
-				 "translator":{
-					"type":"TabularTranslator",
-					"mappings":[
-					   {
-						  "source":{
-							 "name":"CustomerID",
-							 "type":"String",
-							 "physicalType":"String"
-						  },
-						  "sink":{
-							 "name":"CustomerID",
-							 "physicalType":"int"
-						  }
-					   },
-					   {
-						  "source":{
-							 "name":"FirstName",
-							 "type":"String",
-							 "physicalType":"String"
-						  },
-						  "sink":{
-							 "name":"FirstName",
-							 "physicalType":"varchar","length":"100"
-						  }
-					   },
-					   {
-						  "source":{
-							 "name":"LastName",
-							 "type":"String",
-							 "physicalType":"String"
-						  },
-						  "sink":{
-							 "name":"LastName",
-							 "physicalType":"varchar","length":"100"
-						  }
-					   },
-					   {
-						  "source":{
-							 "name":"DateOfBirth",
-							 "type":"String",
-							 "physicalType":"String"
-						  },
-						  "sink":{
-							 "name":"DateOfBirth",
-							 "physicalType":"date"
-						  }
-					   },
-					   {
-						  "source":{
-							 "name":"EmailAddress",
-							 "type":"String",
-							 "physicalType":"String"
-						  },
-						  "sink":{
-							 "name":"EmailAddress",
-							 "physicalType":"varchar","length":"100"
-						  }
-					   }
-					],
-					"typeConversion":true,
-                        "typeConversionSettings":{
-                           "allowDataTruncation":true,
-                           "treatBooleanAsNumber":false
-                        }
-				 }
-			  }
-		   },
-		   {
-			  "name":"load_customer",
-			  "type":"Copy",
-			  "description":"Load Customer from the staging area into SourceVault",
+			  "name":"dwh_load_customerwithordercount",
+			  "type":"SqlServerStoredProcedure",
+			  "description":"Load dwh.CustomerWithOrderCount from the dwh.src_CustomerWithOrderCount view (mapping JuiceERP_CustomerWithOrderCount)",
 			  "dependsOn":[
 				 {
-					"activity":"staging_customer",
+					"activity":"load_customer",
+					"dependencyConditions":[
+					   "Succeeded"
+					]
+				 },
+				 {
+					"activity":"load_salesorder",
 					"dependencyConditions":[
 					   "Succeeded"
 					]
@@ -446,130 +599,65 @@
                      "secureInput":false
                   },
 			  "typeProperties":{
-				 "source":{
-					"type":"FabricSqlDatabaseSource",
-					"sqlReaderQuery":"SELECT\n    CAST(CustomerID as INT) AS CustomerID,\n    FirstName,\n    LastName,\n    CAST(DateOfBirth as DATE) AS DateOfBirth,\n    EmailAddress\nFROM staging.customer",
-					"queryTimeout":"02:00:00",
-					"partitionOption":"None",
-					"datasetSettings":{
-                           "annotations":[],
-                           "connectionSettings":{
-                              "name":"xmodel",
-                              "properties":{
-                                 "annotations":[],
-                                 "type":"FabricSqlDatabase",
-                                 "typeProperties":{
-                                    "workspaceId":"4beef1d5-1894-43e7-a711-f9aaeb82596a",
-                                    "artifactId":"352fe98c-9f3f-432b-88e6-d8f9c9d50934"
-                                 },
-                                 "externalReferences":{
-                                    "connection":"97b2f45e-4940-40dd-82fd-b15e20a6f0ff"
-                                 }
-                              }
-                           },
-                           "type":"FabricSqlDatabaseTable",
-                           "schema":[],
-                           "typeProperties":{
-                              "schema":"staging",
-                              "table":"customer"
-                           }
+				 "storedProcedureName":"[dwh].[load_CustomerWithOrderCount]"
+			  },
+			  "connectionSettings":{
+                     "name":"xmodel",
+                     "properties":{
+                        "annotations":[],
+                        "type":"FabricSqlDatabase",
+                        "typeProperties":{
+                           "workspaceId":"4beef1d5-1894-43e7-a711-f9aaeb82596a",
+                           "artifactId":"352fe98c-9f3f-432b-88e6-d8f9c9d50934"
+                        },
+                        "externalReferences":{
+                           "connection":"97b2f45e-4940-40dd-82fd-b15e20a6f0ff"
                         }
+                     }
+                  }
+		   },
+		   {
+			  "name":"dwh_load_orderwithcustomerdata",
+			  "type":"SqlServerStoredProcedure",
+			  "description":"Load dwh.OrderWithCustomerData from the dwh.src_OrderWithCustomerData view (mapping OrderWithCustomerDataMapping)",
+			  "dependsOn":[
+				 {
+					"activity":"load_salesorder",
+					"dependencyConditions":[
+					   "Succeeded"
+					]
 				 },
-				 "sink":{
-					"type":"FabricSqlDatabaseSink",
-					"writeBehavior":"insert",
-					"sqlWriterUseTableLock":false,
-					"datasetSettings":{
-                           "annotations":[],
-                           "connectionSettings":{
-                              "name":"xmodel",
-                              "properties":{
-                                 "annotations":[],
-                                 "type":"FabricSqlDatabase",
-                                 "typeProperties":{
-                                    "workspaceId":"4beef1d5-1894-43e7-a711-f9aaeb82596a",
-                                    "artifactId":"352fe98c-9f3f-432b-88e6-d8f9c9d50934"
-                                 },
-                                 "externalReferences":{
-                                    "connection":"97b2f45e-4940-40dd-82fd-b15e20a6f0ff"
-                                 }
-                              }
-                           },
-                           "type":"FabricSqlDatabaseTable",
-                           "schema":[],
-                           "typeProperties":{
-                              "schema":"SourceVault",
-                              "table":"Customer"
-                           }
-                        }
-				 },
-				 "enableStaging":false,
-				 "translator":{
-					"type":"TabularTranslator",
-					"mappings":[
-					   {
-						  "source":{
-							 "name":"CustomerID",
-							 "type":"Int32",
-							 "physicalType":"int"
-						  },
-						  "sink":{
-							 "name":"CustomerID",
-							 "physicalType":"int"
-						  }
-					   },
-					   {
-						  "source":{
-							 "name":"FirstName",
-							 "type":"String",
-							 "physicalType":"varchar","length":"100"
-						  },
-						  "sink":{
-							 "name":"FirstName",
-							 "physicalType":"varchar","length":"100"
-						  }
-					   },
-					   {
-						  "source":{
-							 "name":"LastName",
-							 "type":"String",
-							 "physicalType":"varchar","length":"100"
-						  },
-						  "sink":{
-							 "name":"LastName",
-							 "physicalType":"varchar","length":"100"
-						  }
-					   },
-					   {
-						  "source":{
-							 "name":"DateOfBirth",
-							 "type":"DateTime",
-							 "physicalType":"date"
-						  },
-						  "sink":{
-							 "name":"DateOfBirth",
-							 "physicalType":"date"
-						  }
-					   },
-					   {
-						  "source":{
-							 "name":"EmailAddress",
-							 "type":"String",
-							 "physicalType":"varchar","length":"100"
-						  },
-						  "sink":{
-							 "name":"EmailAddress",
-							 "physicalType":"varchar","length":"100"
-						  }
-					   }
-					],
-					"typeConversion":true,
-                        "typeConversionSettings":{
-                           "allowDataTruncation":true,
-                           "treatBooleanAsNumber":false
-                        }
+				 {
+					"activity":"load_customer",
+					"dependencyConditions":[
+					   "Succeeded"
+					]
 				 }
-			  }
+			  ],
+			  "policy":{
+                     "timeout":"0.12:00:00",
+                     "retry":0,
+                     "retryIntervalInSeconds":30,
+                     "secureOutput":false,
+                     "secureInput":false
+                  },
+			  "typeProperties":{
+				 "storedProcedureName":"[dwh].[load_OrderWithCustomerData]"
+			  },
+			  "connectionSettings":{
+                     "name":"xmodel",
+                     "properties":{
+                        "annotations":[],
+                        "type":"FabricSqlDatabase",
+                        "typeProperties":{
+                           "workspaceId":"4beef1d5-1894-43e7-a711-f9aaeb82596a",
+                           "artifactId":"352fe98c-9f3f-432b-88e6-d8f9c9d50934"
+                        },
+                        "externalReferences":{
+                           "connection":"97b2f45e-4940-40dd-82fd-b15e20a6f0ff"
+                        }
+                     }
+                  }
 		   }
 		],
 		"lastModifiedByObjectId":"a0a4d987-4842-4d7e-940d-f0ea8e00e70e",

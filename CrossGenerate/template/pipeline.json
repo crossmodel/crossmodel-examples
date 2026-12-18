@@ -13,6 +13,14 @@
 
      1. staging_<entity>  seed CSV file (lakehouse)   -> staging.<entity>
      2. load_<entity>     staging.<entity> (typed)    -> <target schema>.<Entity>
+                          (the target table is truncated first: full reload)
+
+   For every mapping of this data model it generates one Stored procedure activity:
+
+     3. dwh_load_<target> executes dwh.load_<Target> (load_procedure.sql), which
+                          reloads the DWH table from the dwh.src_<Target> view.
+                          It runs after the load_<entity> activities of all
+                          source entities of that mapping have succeeded.
 
    All connection / environment specific information is defined as variables in
    the CONNECTION SETTINGS block below.
@@ -37,6 +45,7 @@
 {%- set sqlExternalConnectionId  = "97b2f45e-4940-40dd-82fd-b15e20a6f0ff" -%}
 {%- set stagingSchema            = "staging" -%}
 {%- set targetSchema             = "SourceVault" -%}
+{%- set dwhSchema                = "dwh" -%}
 {#- Pipeline / activity settings -------------------------------------------#}
 {%- set pipelineName             = "Pipeline" -%}
 {%- set pipelineGuid			 = "5b734306-b391-46d2-90aa-90187aa89f4b" -%}
@@ -73,7 +82,6 @@
       "Binary": "ByteArray",
       "Location": "String"
    } -%}
-{%- set defaultTextLength        = 100 -%}
 {%- set defaultDecimalPrecision  = 18 -%}
 {%- set defaultDecimalScale      = 2 -%}
 {#- ======================== COLLECT SOURCE ENTITIES ======================= -#}
@@ -90,11 +98,13 @@
    {%- endfor -%}
 {%- endfor -%}
 {#- ============================== MACROS ================================== -#}
-{#- Physical type properties of an attribute, e.g. "physicalType":"varchar","length":"100" -#}
+{#- Physical type properties of an attribute, e.g. "physicalType":"varchar","length":"250".
+    Text without a length in the model gets no length: the table templates make it
+    VARCHAR(MAX) (sql_types.njk), so the pipeline must not cut it to a fixed size. -#}
 {%- macro physicalType(attribute) -%}
 "physicalType":"{{ sqlTypeMap[attribute.datatype] or "varchar" }}"
-{%- if attribute.datatype == "Text" or attribute.datatype == "Binary" or attribute.datatype == "Location" -%}
-,"length":"{{ attribute.length or defaultTextLength }}"
+{%- if (attribute.datatype == "Text" or attribute.datatype == "Binary" or attribute.datatype == "Location") and attribute.length -%}
+,"length":"{{ attribute.length }}"
 {%- elif attribute.datatype == "Decimal" -%}
 ,"precision":{{ attribute.precision or defaultDecimalPrecision }},"scale":{{ attribute.scale or defaultDecimalScale }}
 {%- endif -%}
@@ -103,7 +113,7 @@
 {%- macro sqlType(attribute) -%}
 {{ sqlTypeMap[attribute.datatype] or "varchar" }}
 {%- if attribute.datatype == "Text" or attribute.datatype == "Binary" or attribute.datatype == "Location" -%}
-({{ attribute.length or defaultTextLength }})
+({{ attribute.length or "MAX" }})
 {%- elif attribute.datatype == "Decimal" -%}
 ({{ attribute.precision or defaultDecimalPrecision }},{{ attribute.scale or defaultDecimalScale }})
 {%- endif -%}
@@ -139,24 +149,28 @@
    "schema":[]
 }
 {%- endmacro -%}
+{#- Fabric SQL database connection (used by datasets and stored procedure activities) -#}
+{%- macro sqlConnection() -%}
+{
+   "name":"{{ sqlConnectionName }}",
+   "properties":{
+      "annotations":[],
+      "type":"FabricSqlDatabase",
+      "typeProperties":{
+         "workspaceId":"{{ workspaceId }}",
+         "artifactId":"{{ sqlDatasetGuid }}"
+      },
+      "externalReferences":{
+         "connection":"{{ sqlExternalConnectionId }}"
+      }
+   }
+}
+{%- endmacro -%}
 {#- Fabric SQL database dataset for the given schema / table ----------------#}
 {%- macro sqlDataset(schema, table) -%}
 {
    "annotations":[],
-   "connectionSettings":{
-      "name":"{{ sqlConnectionName }}",
-      "properties":{
-         "annotations":[],
-         "type":"FabricSqlDatabase",
-         "typeProperties":{
-            "workspaceId":"{{ workspaceId }}",
-            "artifactId":"{{ sqlDatasetGuid }}"
-         },
-         "externalReferences":{
-            "connection":"{{ sqlExternalConnectionId }}"
-         }
-      }
-   },
+   "connectionSettings":{{ sqlConnection() | indent(3) }},
    "type":"FabricSqlDatabaseTable",
    "schema":[],
    "typeProperties":{
@@ -179,7 +193,7 @@
 {%- macro typeConversionSettings() -%}
 "typeConversion":true,
 "typeConversionSettings":{
-   "allowDataTruncation":true,
+   "allowDataTruncation":false,
    "treatBooleanAsNumber":false
 }
 {%- endmacro -%}
@@ -270,6 +284,7 @@
 					"type":"FabricSqlDatabaseSink",
 					"writeBehavior":"insert",
 					"sqlWriterUseTableLock":false,
+					"preCopyScript":"TRUNCATE TABLE [{{ targetSchema }}].[{{ entity.id }}]",
 					"datasetSettings":{{ sqlDataset(targetSchema, entity.id) | indent(24) }}
 				 },
 				 "enableStaging":false,
@@ -293,6 +308,35 @@
 					{{ typeConversionSettings() | indent(24) }}
 				 }
 			  }
+		   }{% if not loop.last or datamodel.mappings | length %},{% endif %}
+		{%- endfor %}
+		{%- for mapping in datamodel.mappings %}
+		{%- set target = mapping.target.entity.id %}
+		{%- set dependencies = [] %}
+		{%- for source in mapping.sources %}
+		   {%- if (source.entity.id | lower) not in dependencies %}
+		      {%- set ignore = dependencies.push(source.entity.id | lower) %}
+		   {%- endif %}
+		{%- endfor %}
+		   {
+			  "name":"dwh_load_{{ target | lower }}",
+			  "type":"SqlServerStoredProcedure",
+			  "description":"Load {{ dwhSchema }}.{{ target }} from the {{ dwhSchema }}.src_{{ target }} view (mapping {{ mapping.id }})",
+			  "dependsOn":[
+			  {%- for dependency in dependencies %}
+				 {
+					"activity":"load_{{ dependency }}",
+					"dependencyConditions":[
+					   "Succeeded"
+					]
+				 }{% if not loop.last %},{% endif %}
+			  {%- endfor %}
+			  ],
+			  "policy":{{ activityPolicy() | indent(18) }},
+			  "typeProperties":{
+				 "storedProcedureName":"[{{ dwhSchema }}].[load_{{ target }}]"
+			  },
+			  "connectionSettings":{{ sqlConnection() | indent(18) }}
 		   }{% if not loop.last %},{% endif %}
 		{%- endfor %}
 		],

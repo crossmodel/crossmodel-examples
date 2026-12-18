@@ -1,101 +1,115 @@
-# CrossModel Fabric Example
+# CrossModel Microsoft Fabric Example
 
-This repository demonstrates how [CrossModel](https://www.crossmodel.io/) generates a complete Microsoft Fabric pipeline and SQL objects from visual data models. It uses the fictional **BrightGreen** company as an example, with two source systems feeding into a data warehouse running on [Microsoft Fabric](https://www.microsoft.com/en-us/microsoft-fabric).
+This branch shows how [CrossModel](https://www.crossmodel.io/) CrossGenerate templates turn the **BrightGreen** models into a working load on [Microsoft Fabric](https://www.microsoft.com/en-us/microsoft-fabric):
 
-## How It Works
+- **DDL** for the source tables (`SourceVault`) and the DWH tables (`dwh`)
+- **Views** with the ETL logic of each DWH mapping
+- **Load procedures** that reload each DWH table from its view
+- A **Fabric Data pipeline** that loads seed files into staging and SourceVault, then runs the load procedures
+- **Seed file** templates (CSV headers) for each source entity
 
-This repository is used across two environments:
+This README is the technical reference for the branch. For step-by-step instructions (generate, deploy, run, verify), see the how-to: **[Generating a Microsoft Fabric pipeline](docs/generating-a-microsoft-fabric-pipeline.md)**.
 
-1. **Modeling environment (CrossModel)** -- A data modeller defines entities and mappings in CrossModel. An engineer maintains Nunjucks templates and runs code generation to produce Fabric SQL and a Fabric pipeline definition, then commits the results to this repository.
-2. **Execution environment (Microsoft Fabric)** -- Before generation, a data engineer creates an (empty) Data pipeline in the target Fabric workspace and fills in its connection settings and object GUIDs (workspace, lakehouse, SQL database, external connection, pipeline, ...) in the `pipeline.json` template. After generation, the engineer loads the generated `pipeline.json` into that Fabric pipeline using the **Edit JSON** button, and loads the generated SQL tables, views, procedures and seed files into a Fabric Warehouse or Lakehouse.
+## Target platform
 
-This separation allows the modeling team to work in CrossModel without needing access to Fabric, while the execution team runs the pipeline and SQL without needing CrossModel. The repository is the handoff point between the two.
+All generated objects target **one Fabric SQL database**: the pipeline's SQL sink is `FabricSqlDatabase`, and the views read `SourceVault.*` with two-part names. A **Fabric Warehouse is not supported** as-is:
 
-### Data Flow
+- Warehouse only accepts `PRIMARY KEY NONCLUSTERED ... NOT ENFORCED`.
+- Warehouse needs a different pipeline connection type (`DataWarehouse`).
+- `SourceVault` and `dwh` would have to be in the same Warehouse, or the views would need three-part names.
 
-CrossModel generates the following Fabric pipeline and SQL objects based on the modelled entities and mappings:
+## Architecture
 
 ```text
-Seed Files       Staging Tables     SourceVault Tables    DWH View + Procedure    DWH Tables
-(Lakehouse)  -->  (Copy activity)  -->  (Fabric SQL DB)  -->  (transformation)  -->  (final output)
+Lakehouse                 Fabric SQL database
+Files/seeds/              staging              SourceVault            dwh
+seed_<entity>.csv  --1-->  <entity>     --2-->  <Entity>      --3-->   src_<Target> (view)
+                          (all text,            (typed, PK)            load_<Target> (proc)
+                           auto-created)                               <Target>     (table)
 ```
 
-The seed csv files can be uploaded to the lakehouse. The Fabric pipeline creates and loads the staging tables from the seed files, where the incoming data is represented in a load-friendly form. CrossGenerate generates the SourceVault tables, which sprovide the modeled source-system schema and datatypes before the data is transformed into the DWH layer. You can deploy and run the load procedures in the Fabric datawarehouse to map the data to the final output.
-**Example:** The `Customer` and `SalesOrder` entities from the JuiceERP source system are copied by the generated pipeline into `staging`, then into `SourceVault`. A generated view and load procedure then join and aggregate them into the `CustomerWithOrderCount` DWH table.
-
-## Prerequisites
-
-Depending on which environment you are working in, you need different tools:
-
-| | Modeling environment | Execution environment |
+| Step | Pipeline activity | What it does |
 | --- | --- | --- |
-| **Tools** | [CrossModel](https://www.crossmodel.io/) | Microsoft Fabric workspace (Lakehouse, SQL database/Warehouse, Data pipeline) |
-| **Who** | Data modeller / engineer | Data engineer / analyst |
-| **What** | Define models, generate SQL and pipeline, commit | Configure the pipeline, load SQL and seed data, run the pipeline |
+| 1 | `staging_<entity>` (Copy) | Drops `staging.<entity>` and lets Fabric create it again from the seed CSV. The data stays as text, so this step never fails on datatypes. |
+| 2 | `load_<entity>` (Copy) | Truncates `SourceVault.<Entity>` and fills it with a `CAST` query generated in the pipeline: the model datatypes are applied here. There is no separate view for this step. |
+| 3 | `dwh_load_<target>` (Stored procedure) | Runs `dwh.load_<Target>`. In one transaction, it truncates the DWH table and inserts from `dwh.src_<Target>`, the view that implements the mapping. It waits until `load_<entity>` has succeeded for every source entity of the mapping. |
 
-If you don't have a Fabric workspace yet, you can start a [Microsoft Fabric free trial](https://www.microsoft.com/en-us/microsoft-fabric/getting-started) and create a workspace containing a Lakehouse and a Fabric SQL database (or Warehouse).
+Every layer does a **full reload**, so the pipeline and every generated script can be re-run.
 
-## Modeling: Define and Generate
+The pipeline only contains the source entities that the mappings of the generated data model use (Customer and SalesOrder for `ExampleDwh`). Tables and seed headers are generated for all source entities.
 
-### 1. Explore the Data Model
+## Repository structure
 
-Open the project in CrossModel. Browse the model files under `BrightGreen/Sources/` and `BrightGreen/ExampleDwh/` to see the source entities, DWH entities, and mappings that define the data architecture.
+```text
+BrightGreen/                         CrossModel workspace
+  Sources/JuiceERP/                    source model: Customer, Product, SalesOrder, ...
+  Sources/PreciseFinance/              source model: Debtor, Invoice, InvoiceLine
+  ExampleDwh/                          DWH model: entities + mappings
+    entities/                            CustomerWithOrderCount, OrderWithCustomerData
+    mappings/                            JuiceERP_CustomerWithOrderCount, OrderWithCustomerDataMapping
 
-### 2. Create the Fabric Pipeline and Fill in Connection Settings
+CrossGenerate/
+  template/                          Nunjucks templates (input of CrossGenerate)
+  target/                            Generated output (committed: the hand-off to Fabric)
+    source_entities/                   SourceVault DDL
+    dwh_entities/                      dwh DDL
+    entity_mappings/                   dwh.src_<Target> views
+    load_procedures/                   dwh.load_<Target> procedures
+    seeds/                             empty seed files (CSV header only)
+    pipeline.json                      Fabric Data pipeline definition
 
-Before generating, create an (empty) Data pipeline in your Fabric workspace. Note the GUIDs of the workspace, the Lakehouse holding the seed files, and the Fabric SQL database/Warehouse, and fill them in -- together with the pipeline's own GUID -- into the `CONNECTION SETTINGS` block at the top of `CrossGenerate/template/pipeline.json`.
+Fabric/
+  setup.sql                          creates the staging, SourceVault and dwh schemas (re-runnable)
+  seeds/                             example seed data for Customer and SalesOrder
 
-### 3. Generate Fabric SQL and Pipeline
-
-Use the CrossGenerate feature in CrossModel to generate SQL and the pipeline definition from the templates in `CrossGenerate/template/`, based on the `ExampleDwh` data warehouse model. The generated files are written to `CrossGenerate/target/`. The pipeline contains all source entities required by the mappings of the chosen datawarehouse. 
-
-### 4. Commit and Push
-
-After generation, commit the updated files to the repository. The `CrossGenerate/target/` directory now contains everything the execution environment needs -- no CrossModel installation required.
-
-## Execution: Run in Microsoft Fabric
-
-### 5. Run Setup
-
-Run `Fabric/setup.sql` against your Fabric SQL database/Warehouse once to create the `SourceVault`, `staging` and `dwh` schemas.
-
-### 6. Run the Generated SQL Files
-
-Execute the generated SQL files in the following order:
-
-1. **Source table files** -- `CrossGenerate/target/source_entities/`
-2. **DWH table files** -- `CrossGenerate/target/dwh_entities/`
-3. **Mapping/view files** -- `CrossGenerate/target/entity_mappings/`
-4. **Load procedure files** -- `CrossGenerate/target/load_procedures/`
-
-Execute the generated queries in your Fabric datawarehouse to deploy the tables.
-
-### 7. Load the Pipeline into Fabric
-
-Open the Data pipeline you created in step 2 and use the **Edit JSON** button to load the generated `CrossGenerate/target/pipeline.json`.
-
-### 8. Load Seed Data
-
-Upload seed CSV files into the Lakehouse's `Files/seeds/` folder, named `seed_<entity>.csv` as expected by the pipeline. The empty seed templates in `CrossGenerate/target/seeds/` show the expected columns per entity; `Fabric/example_seed.csv` shows example data for the `Customer` entity.
-
-### 9. Run the Pipeline
-
-Run the pipeline. It copies each seed file into a `staging` table and then into the corresponding `SourceVault` table.
-
-### 10. Run the Load Procedures
-
-Execute the generated `dwh.load_<entity>` stored procedures to transform and load data into the DWH layer. Then verify the result, e.g.:
-
-```sql
-SELECT * FROM dwh.CustomerWithOrderCount;
+docs/
+  generating-a-microsoft-fabric-pipeline.md   how-to (KB article)
 ```
 
-## Customization
+## Templates
 
-- **Add entities:** Define new source or DWH entities and mappings as `.cm` files in CrossModel, then re-run code generation to produce the corresponding SQL and pipeline activities.
-- **Templates:** The Nunjucks templates in `CrossGenerate/template/` can be modified to change the generated SQL patterns or pipeline structure. For example you can create a pipeline template to execute the load procedures.
-- **Connection settings:** If the target Fabric workspace, Lakehouse or SQL database changes, update the `CONNECTION SETTINGS` block in `CrossGenerate/template/pipeline.json` and re-generate.
+The **Type** and **Object** columns are the values to pick in the CrossGenerate panel. The **Output filename** column is what to type in its **Output Filename** field.
 
-## Documentation
+| Template | Type → Object | Output filename | Output directory | Produces |
+| --- | --- | --- | --- | --- |
+| `source_entity_model.sql` | Logical Entity → All Entities of **JuiceERP**, then of **PreciseFinance** | `{{ entity.name }}.sql` | `CrossGenerate/target/source_entities` | `DROP`/`CREATE TABLE SourceVault.<Entity>` |
+| `dwh_entity_model.sql` | Logical Entity → All Entities of **ExampleDwh** | `{{ entity.name }}.sql` | `CrossGenerate/target/dwh_entities` | `DROP`/`CREATE TABLE dwh.<Entity>` |
+| `entity_mapping.sql` | Mapping → All Mappings | `{{ mapping.id }}.sql` | `CrossGenerate/target/entity_mappings` | `CREATE OR ALTER VIEW dwh.src_<Target>` |
+| `load_procedure.sql` | Mapping → All Mappings | `{{ mapping.id }}.sql` | `CrossGenerate/target/load_procedures` | `CREATE OR ALTER PROCEDURE dwh.load_<Target>` |
+| `empty_seed.csv` | Logical Entity → All Entities of **JuiceERP**, then of **PreciseFinance** | `seed_{{ entity.id \| lower }}.csv` | `CrossGenerate/target/seeds` | CSV header row |
+| `pipeline.json` | Data Model → **ExampleDwh** | `pipeline.json` | `CrossGenerate/target` | Fabric Data pipeline |
+| `sql_types.njk` | *(not generated from)* | | | Shared `sqlType` macro, imported by both table templates |
 
-See [Examples](https://help.crossmodel.io/examples/) for other ready-made workspaces.
+> Run the table and seed templates per data model. If **All Entities** spans every data model, the DWH entities also get a `SourceVault` table, which is wrong.
+
+### Template conventions
+
+- **Datatypes** (`sql_types.njk`): Integer → `INT`, Date → `DATE`, DateTime → `DATETIME2`, Time → `TIME`, Boolean → `BIT`, Guid → `UNIQUEIDENTIFIER`.
+  - Decimal → `DECIMAL(precision, scale)`, `DECIMAL(18, 2)` when they are not modelled.
+  - Text → `VARCHAR(length)`. Without a length it is `VARCHAR(MAX)`, except in a primary key: an index cannot contain `VARCHAR(MAX)`, so key columns get `VARCHAR(255)`.
+  - Primary key columns are always `NOT NULL`.
+  - The pipeline (`pipeline.json`) uses the same lengths: a Text attribute without a length gets no length in the copy mappings, and the copy activities have `allowDataTruncation` off, so a value that does not fit fails the run instead of being cut silently.
+- **Subtypes** (`DigitalProduct`, `PhysicalProduct`) repeat the attributes of `Product` with the same length, precision and its primary identifier: the templates read an entity's own attributes and identifiers, not inherited ones.
+- **Expressions** in a mapping are written in SQL. `{{ }}` around attribute references is removed. Without an expression, the first source attribute is used.
+- **Aggregation**: CrossModel mappings have no group-by field. `entity_mapping.sql` treats a target attribute as an aggregate when its expression contains `COUNT(`, `COUNT_BIG(`, `SUM(`, `AVG(`, `MIN(`, `MAX(` or `STRING_AGG(`. When there is one, all other columns go into the `GROUP BY`.
+- **Joins**: the source with `join: from` becomes the `FROM` clause. The other sources become `LEFT JOIN`, `INNER JOIN`, and so on, with their conditions as `ON ... AND ...`.
+- **Naming**: the view is `dwh.src_<target entity id>`, the procedure `dwh.load_<target entity id>`, and the pipeline activities are lowercase entity ids.
+- **Seeds**: `seed_<entity id lowercase>.csv`, the file name the pipeline reads from `Files/seeds/` in the Lakehouse.
+
+### Pipeline connection settings
+
+`CrossGenerate/template/pipeline.json` starts with a `CONNECTION SETTINGS` block. All workspace-specific values are kept there: the workspace GUID, Lakehouse GUID, SQL database GUID, connection id, pipeline GUID, and the schema names (`staging`, `SourceVault`, `dwh`). The committed values belong to the CrossModel demo workspace. Replace them before you generate for your own workspace.
+
+## Known limitations
+
+- **Full reload only.** There is no incremental load and no history.
+- **Aggregate detection is text-based** (see above). An expression such as `MAX(...)` is always treated as an aggregate.
+- **Changing a table drops its data.** The table scripts drop and recreate the table. This is safe because every layer is fully reloaded, but run the pipeline again afterwards.
+- **The stored procedure activity is untested in Fabric.** It uses the same `connectionSettings` block as the SQL datasets. If Fabric does not show the connection on the activity after **Edit JSON**, see the troubleshooting section of the how-to.
+
+## Requirements
+
+- CrossModel with CrossGenerate and the Nunjucks engine (`{% import %}` relative to the template directory)
+- A Microsoft Fabric workspace with a Lakehouse, a Fabric SQL database and a Data pipeline
+
+See [Examples](https://help.crossmodel.io/examples/) for the other ready-made workspaces.

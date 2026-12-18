@@ -1,0 +1,4 @@
+SalesOrderID,OrderDate,CustomerID,OrderStatus
+1001,2026-01-15,1,Delivered
+1002,2026-02-03,1,Shipped
+1003,2026-02-20,2,Open
