@@ -195,6 +195,7 @@
 					"type":"FabricSqlDatabaseSink",
 					"writeBehavior":"insert",
 					"sqlWriterUseTableLock":false,
+					"preCopyScript":"TRUNCATE TABLE [SourceVault].[SalesOrder]",
 					"datasetSettings":{
                            "annotations":[],
                            "connectionSettings":{
@@ -479,6 +480,7 @@
 					"type":"FabricSqlDatabaseSink",
 					"writeBehavior":"insert",
 					"sqlWriterUseTableLock":false,
+					"preCopyScript":"TRUNCATE TABLE [SourceVault].[Customer]",
 					"datasetSettings":{
                            "annotations":[],
                            "connectionSettings":{
@@ -570,6 +572,92 @@
                         }
 				 }
 			  }
+		   },
+		   {
+			  "name":"dwh_load_orderwithcustomerdata",
+			  "type":"SqlServerStoredProcedure",
+			  "description":"Load dwh.OrderWithCustomerData from the dwh.src_OrderWithCustomerData view (mapping OrderWithCustomerDataMapping)",
+			  "dependsOn":[
+				 {
+					"activity":"load_salesorder",
+					"dependencyConditions":[
+					   "Succeeded"
+					]
+				 },
+				 {
+					"activity":"load_customer",
+					"dependencyConditions":[
+					   "Succeeded"
+					]
+				 }
+			  ],
+			  "policy":{
+                     "timeout":"0.12:00:00",
+                     "retry":0,
+                     "retryIntervalInSeconds":30,
+                     "secureOutput":false,
+                     "secureInput":false
+                  },
+			  "typeProperties":{
+				 "storedProcedureName":"[dwh].[load_OrderWithCustomerData]"
+			  },
+			  "connectionSettings":{
+                     "name":"xmodel",
+                     "properties":{
+                        "annotations":[],
+                        "type":"FabricSqlDatabase",
+                        "typeProperties":{
+                           "workspaceId":"4beef1d5-1894-43e7-a711-f9aaeb82596a",
+                           "artifactId":"352fe98c-9f3f-432b-88e6-d8f9c9d50934"
+                        },
+                        "externalReferences":{
+                           "connection":"97b2f45e-4940-40dd-82fd-b15e20a6f0ff"
+                        }
+                     }
+                  }
+		   },
+		   {
+			  "name":"dwh_load_customerwithordercount",
+			  "type":"SqlServerStoredProcedure",
+			  "description":"Load dwh.CustomerWithOrderCount from the dwh.src_CustomerWithOrderCount view (mapping JuiceERP_CustomerWithOrderCount)",
+			  "dependsOn":[
+				 {
+					"activity":"load_customer",
+					"dependencyConditions":[
+					   "Succeeded"
+					]
+				 },
+				 {
+					"activity":"load_salesorder",
+					"dependencyConditions":[
+					   "Succeeded"
+					]
+				 }
+			  ],
+			  "policy":{
+                     "timeout":"0.12:00:00",
+                     "retry":0,
+                     "retryIntervalInSeconds":30,
+                     "secureOutput":false,
+                     "secureInput":false
+                  },
+			  "typeProperties":{
+				 "storedProcedureName":"[dwh].[load_CustomerWithOrderCount]"
+			  },
+			  "connectionSettings":{
+                     "name":"xmodel",
+                     "properties":{
+                        "annotations":[],
+                        "type":"FabricSqlDatabase",
+                        "typeProperties":{
+                           "workspaceId":"4beef1d5-1894-43e7-a711-f9aaeb82596a",
+                           "artifactId":"352fe98c-9f3f-432b-88e6-d8f9c9d50934"
+                        },
+                        "externalReferences":{
+                           "connection":"97b2f45e-4940-40dd-82fd-b15e20a6f0ff"
+                        }
+                     }
+                  }
 		   }
 		],
 		"lastModifiedByObjectId":"a0a4d987-4842-4d7e-940d-f0ea8e00e70e",

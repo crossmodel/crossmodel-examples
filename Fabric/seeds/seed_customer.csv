@@ -1,0 +1,4 @@
+CustomerID,FirstName,LastName,DateOfBirth,EmailAddress
+1,Thomas,Anderson,1971-09-13,thomas.anderson@example.com
+2,Adam,Smith,1985-03-02,adam.smith@example.com
+3,Grace,Hopper,1990-12-09,grace.hopper@example.com
