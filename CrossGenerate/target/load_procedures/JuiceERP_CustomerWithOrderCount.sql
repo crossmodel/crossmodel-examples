@@ -2,8 +2,13 @@ CREATE OR ALTER PROCEDURE dwh.load_CustomerWithOrderCount
 AS
 BEGIN
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
-    INSERT INTO dwh.CustomerWithOrderCount(
+    BEGIN TRANSACTION;
+
+    TRUNCATE TABLE dwh.CustomerWithOrderCount;
+
+    INSERT INTO dwh.CustomerWithOrderCount (
         Customer_ID,
         OrderCount
     )
@@ -11,5 +16,7 @@ BEGIN
         Customer_ID,
         OrderCount
     FROM dwh.src_CustomerWithOrderCount;
+
+    COMMIT TRANSACTION;
 END
 GO

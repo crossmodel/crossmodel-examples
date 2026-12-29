@@ -6,7 +6,7 @@ entity:
       - id: Customer_ID
         name: "Customer ID"
         description: "Unique identifier for the customer"
-        datatype: "Text"
+        datatype: "Integer"
       - id: OrderCount
         name: "OrderCount"
         description: "Total number of orders placed by the customer"

@@ -1,0 +1,23 @@
+{#-
+    Shared T-SQL type mapping for the table templates (source_entity_model.sql, dwh_entity_model.sql).
+    Not a template to generate from: it is imported with
+        {% from "sql_types.njk" import sqlType %}
+
+    sqlType(attr, isKey)
+    - Decimal without precision/scale falls back to DECIMAL(18, 2).
+    - Text without length falls back to VARCHAR(MAX), except for primary key columns:
+      VARCHAR(MAX) cannot be part of an index, so key columns fall back to VARCHAR(255).
+-#}
+{%- macro sqlType(attr, isKey) -%}
+{%- if attr.datatype == 'Integer' -%}INT
+{%- elif attr.datatype == 'Date' -%}DATE
+{%- elif attr.datatype == 'DateTime' -%}DATETIME2
+{%- elif attr.datatype == 'Time' -%}TIME
+{%- elif attr.datatype == 'Boolean' -%}BIT
+{%- elif attr.datatype == 'Guid' -%}UNIQUEIDENTIFIER
+{%- elif attr.datatype == 'Decimal' -%}DECIMAL({{ attr.precision or 18 }}, {{ attr.scale if attr.scale is number else 2 }})
+{%- elif attr.length -%}VARCHAR({{ attr.length }})
+{%- elif isKey -%}VARCHAR(255)
+{%- else -%}VARCHAR(MAX)
+{%- endif -%}
+{%- endmacro -%}

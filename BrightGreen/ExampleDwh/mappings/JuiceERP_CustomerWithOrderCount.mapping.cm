@@ -20,6 +20,4 @@ mapping:
           - attribute: OrderCount
             sources:
               - SalesOrder.SalesOrderID
-            expressions:
-             - language: "SQL"
-               expression : "COUNT({{SalesOrder.SalesOrderID}})"
+            expression: "COUNT({{SalesOrder.SalesOrderID}})"

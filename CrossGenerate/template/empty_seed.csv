@@ -1,3 +1,7 @@
-{#- Generates a CSV header row containing the comma-separated attribute IDs of the entity. 
-Used to produce empty dbt seed files that match the entity's schema, which can be referenced as source in the dbt source tables. -#}
+{#-
+    Generates the header row of a seed CSV file: the comma-separated attribute IDs of the entity.
+    Scope   : Logical Entity - run once per source data model (JuiceERP, PreciseFinance).
+    Output  : seed_{{ entity.id | lower }}.csv in CrossGenerate/target/seeds
+    The file name matches the file the pipeline reads from the Lakehouse (Files/seeds/seed_<entity>.csv).
+-#}
 {% for attr in entity.attributes -%}{{ attr.id }}{%- if not loop.last %},{% endif %}{% endfor -%}

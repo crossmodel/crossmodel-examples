@@ -2,8 +2,13 @@ CREATE OR ALTER PROCEDURE dwh.load_OrderWithCustomerData
 AS
 BEGIN
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
-    INSERT INTO dwh.OrderWithCustomerData(
+    BEGIN TRANSACTION;
+
+    TRUNCATE TABLE dwh.OrderWithCustomerData;
+
+    INSERT INTO dwh.OrderWithCustomerData (
         SalesOrderID,
         Orderdate,
         CustomerName
@@ -13,5 +18,7 @@ BEGIN
         Orderdate,
         CustomerName
     FROM dwh.src_OrderWithCustomerData;
+
+    COMMIT TRANSACTION;
 END
 GO
