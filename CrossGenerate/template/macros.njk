@@ -1,0 +1,74 @@
+{#-
+    Shared macros for the Fabric Warehouse templates. Not a template to generate from: import it with
+        {% import "macros.njk" as m %}
+
+    col(attr)          Column name of an attribute. CrossModel writes the reserved word id as ^id;
+                       the ^ is not part of the name.
+    ref(text)          An attribute reference as written in the model (Alias.Attribute), as SQL.
+    expr(text)         A mapping expression as SQL: {{ }} around attribute references is removed.
+    sourceTable(ent)   Name of the staging and SourceVault table of a source entity: <DataModel>_<Entity>.
+                       Entity ids repeat across source systems (Customer is in JuiceERP and OptimalERP),
+                       so the data model id is part of the name.
+    sqlType(attr)      Fabric Warehouse datatype of an attribute (see the table below).
+
+    CrossModel   Fabric Warehouse
+    Integer      INT
+    Decimal      DECIMAL(precision, scale), DECIMAL(18, 2) when they are not modelled
+    Text         VARCHAR(length), VARCHAR(8000) without a length
+    Date         DATE
+    DateTime     DATETIME2(6)      (the Warehouse supports precision 0-6)
+    Time         TIME(6)
+    Boolean      BIT
+    Guid         UNIQUEIDENTIFIER
+    Binary       VARBINARY(length), VARBINARY(8000) without a length
+    The Warehouse has no NVARCHAR, DATETIME or MONEY: text is stored as UTF-8 VARCHAR.
+-#}
+{%- macro col(attr) -%}{{ attr.id | replace("^", "") }}{%- endmacro -%}
+
+{%- macro ref(text) -%}{{ text | replace(".^", ".") }}{%- endmacro -%}
+
+{%- macro expr(text) -%}{{ text | replace("{{", "") | replace("}}", "") | replace(".^", ".") }}{%- endmacro -%}
+
+{%- macro sourceTable(ent) -%}
+{{- (ent._globalId or (ent.$parent.id + "." + ent.id)) | replace(".", "_") -}}
+{%- endmacro -%}
+
+{%- macro sqlType(attr) -%}
+{%- if attr.datatype == 'Integer' -%}INT
+{%- elif attr.datatype == 'Date' -%}DATE
+{%- elif attr.datatype == 'DateTime' -%}DATETIME2(6)
+{%- elif attr.datatype == 'Time' -%}TIME(6)
+{%- elif attr.datatype == 'Boolean' -%}BIT
+{%- elif attr.datatype == 'Guid' -%}UNIQUEIDENTIFIER
+{%- elif attr.datatype == 'Decimal' -%}DECIMAL({{ attr.precision or 18 }}, {{ attr.scale if attr.scale is number else 2 }})
+{%- elif attr.datatype == 'Binary' -%}VARBINARY({{ attr.length or 8000 }})
+{%- else -%}VARCHAR({{ attr.length or 8000 }})
+{%- endif -%}
+{%- endmacro -%}
+
+{#- CREATE TABLE for a typed table (SourceVault or dwh). Primary key columns are always NOT NULL.
+    The Warehouse only supports a primary key that is NONCLUSTERED and NOT ENFORCED: it documents the key,
+    but does not stop duplicates. Fabric/verify.sql checks the keys of the dwh tables after a load. -#}
+{%- macro createTable(schema, table, ent) -%}
+{%- set keys = [] -%}
+{%- for identifier in ent.identifiers -%}
+    {%- if identifier.primary -%}
+        {%- for attr in identifier.attributes -%}{%- set ignore = keys.push(attr.id | replace("^", "")) -%}{%- endfor -%}
+    {%- endif -%}
+{%- endfor -%}
+DROP TABLE IF EXISTS {{ schema }}.{{ table }};
+GO
+
+CREATE TABLE {{ schema }}.{{ table }} (
+{%- for attr in ent.attributes %}
+    {{ col(attr) }} {{ sqlType(attr) }}{% if attr.mandatory or (attr.id | replace("^", "")) in keys %} NOT NULL{% endif %}{% if not loop.last %},{% endif %}
+{%- endfor %}
+);
+GO
+{%- if keys | length %}
+
+ALTER TABLE {{ schema }}.{{ table }}
+    ADD CONSTRAINT pk_{{ table }} PRIMARY KEY NONCLUSTERED ({{ keys | join(", ") }}) NOT ENFORCED;
+GO
+{%- endif %}
+{%- endmacro -%}

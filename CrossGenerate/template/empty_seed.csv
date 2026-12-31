@@ -1,7 +1,9 @@
 {#-
-    Generates the header row of a seed CSV file: the comma-separated attribute IDs of the entity.
-    Scope   : Logical Entity - run once per source data model (JuiceERP, PreciseFinance).
-    Output  : seed_{{ entity.id | lower }}.csv in CrossGenerate/target/seeds
-    The file name matches the file the pipeline reads from the Lakehouse (Files/seeds/seed_<entity>.csv).
+    Generates the header row of a seed CSV file: the comma-separated column names of the entity.
+    Scope   : Logical Entity - run once per source data model (JuiceERP, OptimalERP, PreciseFinance).
+    Output  : seed_<data model id in lowercase>_{{ entity.id | lower }}.csv in CrossGenerate/target/seeds,
+              for example seed_juiceerp_{{ entity.id | lower }}.csv for JuiceERP.
+    The file name is the file the pipeline reads from the Lakehouse (Files/seeds/seed_<datamodel>_<entity>.csv).
 -#}
-{% for attr in entity.attributes -%}{{ attr.id }}{%- if not loop.last %},{% endif %}{% endfor -%}
+{%- import "macros.njk" as m -%}
+{% for attr in entity.attributes -%}{{ m.col(attr) }}{%- if not loop.last %},{% endif %}{% endfor -%}

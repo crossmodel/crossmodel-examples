@@ -1,0 +1,4 @@
+id,OrderId,ProductId,Quantity,UnitPrice,LineTotal
+1,2001,201,3,12.00,36.00
+2,2001,202,1,45.50,45.50
+3,2002,201,5,12.00,60.00

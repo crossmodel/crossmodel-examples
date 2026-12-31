@@ -1,0 +1,3 @@
+id,Name,Description,UnitPrice,StockQuantity,Category,WarehouseId
+201,Bottle crate,Crate of 12 glass bottles,12.00,150,Packaging,1
+202,Juice press,Cold press juicer for juice bars,45.50,20,Equipment,2
