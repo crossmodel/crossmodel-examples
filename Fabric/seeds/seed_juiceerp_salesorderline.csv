@@ -1,0 +1,5 @@
+SalesOrderID,ProductID,ItemPrice,Quantity,LineAmt
+1001,11,2.50,4,10.00
+1001,12,3.00,2,6.00
+1002,13,4.25,1,4.25
+1003,11,2.50,10,25.00

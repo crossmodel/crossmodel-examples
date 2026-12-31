@@ -1,0 +1,3 @@
+id,Name,ContactPerson,Email,Phone,Address,City,State,PostalCode,Country,TaxId
+101,Green Grocers BV,Eva de Vries,eva@greengrocers.example,+31 10 123 4567,Coolsingel 1,Rotterdam,Zuid-Holland,3011 AD,Netherlands,NL123456789B01
+102,Fresh Market Ltd,John Miller,john@freshmarket.example,+44 20 7946 0000,1 Market Street,London,,EC1A 1AA,United Kingdom,GB123456789

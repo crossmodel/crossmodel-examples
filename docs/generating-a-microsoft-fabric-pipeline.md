@@ -1,130 +1,88 @@
-# Generating a Microsoft Fabric pipeline
+# Generating a Microsoft Fabric Warehouse load
 
-This how-to takes the BrightGreen example from model to loaded data warehouse on Microsoft Fabric. You generate the code in CrossModel, deploy it to a Fabric SQL database, and run a Fabric Data pipeline that loads the source tables and then the DWH tables.
+This how-to shows how CrossModel takes a data warehouse from logical model to loaded tables in a Microsoft Fabric Warehouse. You model the sources, the DWH and the mappings in CrossModel. CrossGenerate turns them into the warehouse DDL, a view per mapping, load procedures and a Fabric Data pipeline. You deploy the generated code, run the pipeline and check the result.
 
-**You will end up with:**
+The example uses the BrightGreen workspace: three source systems (JuiceERP, OptimalERP and PreciseFinance) feed five DWH tables (Customer, Product, SalesOrder, SalesOrderLine and Warehouse) through nine mappings. All files are in the `examples/code-generation/fabric` branch of the [examples repository](https://github.com/crossmodel/crossmodel-examples). Its README has the full reference: every setting, generated file and check.
 
-- `SourceVault.Customer` and `SourceVault.SalesOrder` loaded from seed files
-- `dwh.CustomerWithOrderCount`: every customer with the number of orders they placed
-- `dwh.OrderWithCustomerData`: every order with the full name of its customer
+## What you will build
 
-For template details and the architecture, see the [README](../README.md).
+```text
+Lakehouse            Fabric Warehouse
+seed files  ──copy──▶ staging ──load──▶ SourceVault ──views + load──▶ dwh
+                     (text)            (typed)                       (DWH tables)
+```
+
+- **Copy data** activities copy the seed files from the Lakehouse into `staging`.
+- **Stored procedures** apply the model datatypes (`staging` → `SourceVault`) and run the mapping logic (`SourceVault` → `dwh`). Each one runs in a single transaction.
+- The **Data pipeline** runs them in the right order. A DWH table is loaded only after all its sources have loaded.
+
+Everything except the seed data and the one-line schema setup is generated from the model.
 
 ## Before you start
 
-- A CrossModel workspace with the `wip/code-generation/fabric` branch of the examples repository cloned.
-- A Microsoft Fabric workspace (a [free trial](https://www.microsoft.com/en-us/microsoft-fabric/getting-started) works) containing:
-  - a **Lakehouse**, for the seed files
-  - a **SQL database**. Not a Warehouse: see *Target platform* in the README.
-  - an empty **Data pipeline**
+- A CrossModel workspace with the example cloned: **Help → Welcome → Tutorials & Examples → examples**, then pick the Fabric example and click **Clone**.
+- A Microsoft Fabric workspace (a free trial works) where you can create items.
 
-## Part 1: Prepare the pipeline settings
+## 1. Create the Fabric items
 
-1. In Fabric, open each item and copy its GUID from the browser URL:
-   - workspace: `/groups/<workspaceId>/`
-   - Lakehouse: `/lakehouses/<lakehouseGuid>`
-   - SQL database: `/sqldatabases/<sqlDatasetGuid>`
-   - Data pipeline: `/pipelines/<pipelineGuid>`
-2. Find the **connection id** of the SQL database:
-   1. In the empty pipeline, add a temporary **Copy data** activity.
-   2. Set its destination to the SQL database.
-   3. Open **Edit JSON** (`{}`) and copy `externalReferences.connection`.
-   4. Delete the temporary activity.
-3. In CrossModel, open `CrossGenerate/template/pipeline.json`. Paste the values into the `CONNECTION SETTINGS` block: `workspaceId`, `lakehouseGuid`, `sqlDatasetGuid`, `sqlExternalConnectionId` and `pipelineGuid`.
+In your Fabric workspace, create a **Lakehouse**, a **Warehouse** and an empty **Data pipeline**.
 
-## Part 2: Generate the code in CrossModel
+Open each item and note its ID from the browser URL. For the Warehouse, also copy its **SQL connection string** from the item's `...` menu.
 
-Open the CrossGenerate panel: **View** menu, the icon in the right bar, or `Ctrl+Shift+P` → *CrossGenerate*. For every row in the table below:
+## 2. Enter your workspace settings
 
-1. Set **Model Object** (Type, data model, Object).
-2. Set **Template Engine** to **Nunjucks**.
-3. Set **Template** to the file shown. Leave *Use inline template* unchecked.
-4. Fill in **Output Filename** and **Output Directory**.
-5. Click **Preview** and check the result, then click **Generate**.
+In CrossModel, open `CrossGenerate/template/pipeline.json`. At the top, replace the five `<placeholders>` in the `CONNECTION SETTINGS` block with your IDs and the SQL connection string.
 
-| # | Type | Data model / Object | Template (`CrossGenerate/template/`) | Output Filename | Output Directory |
-| --- | --- | --- | --- | --- | --- |
-| 1 | Logical Entity | JuiceERP / All Entities | `source_entity_model.sql` | `{{ entity.name }}.sql` | `CrossGenerate/target/source_entities` |
-| 2 | Logical Entity | PreciseFinance / All Entities | `source_entity_model.sql` | `{{ entity.name }}.sql` | `CrossGenerate/target/source_entities` |
-| 3 | Logical Entity | ExampleDwh / All Entities | `dwh_entity_model.sql` | `{{ entity.name }}.sql` | `CrossGenerate/target/dwh_entities` |
-| 4 | Mapping | All Mappings | `entity_mapping.sql` | `{{ mapping.id }}.sql` | `CrossGenerate/target/entity_mappings` |
-| 5 | Mapping | All Mappings | `load_procedure.sql` | `{{ mapping.id }}.sql` | `CrossGenerate/target/load_procedures` |
-| 6 | Logical Entity | JuiceERP / All Entities | `empty_seed.csv` | `seed_{{ entity.id \| lower }}.csv` | `CrossGenerate/target/seeds` |
-| 7 | Logical Entity | PreciseFinance / All Entities | `empty_seed.csv` | `seed_{{ entity.id \| lower }}.csv` | `CrossGenerate/target/seeds` |
-| 8 | Data Model | ExampleDwh | `pipeline.json` | `pipeline.json` | `CrossGenerate/target` |
+## 3. Generate the code
 
-> Always pick the data model for rows 1–3, 6 and 7. If **All Entities** covers all data models, the DWH entities end up in `SourceVault` as well.
+Open the CrossGenerate panel (`Ctrl+Shift+P` → *CrossGenerate*). Select **Nunjucks**, and for each row pick the model object, the template and the output location. Click **Preview**, then **Generate**.
 
-### Check the generated code
+| Model object | Template | Generates |
+| --- | --- | --- |
+| Data Model **JuiceERP**, **OptimalERP**, **PreciseFinance** (one row each) | `source_layer.sql` | staging and SourceVault tables, with their load procedures |
+| Data Model **Example DWH** | `dwh_tables.sql` | the DWH tables |
+| Data Model **Example DWH** | `dwh_views.sql` | one view per mapping: the ETL logic |
+| Data Model **Example DWH** | `dwh_load_procedures.sql` | one load procedure per DWH table |
+| Data Model **Example DWH** | `pipeline.json` | the Fabric Data pipeline |
 
-The committed `CrossGenerate/target/` folder is the expected output. After generating, run `git status` and `git diff CrossGenerate/target`:
+The README lists the exact output file names and directories. Commit the generated files: they are the hand-off to Fabric.
 
-- If you changed nothing but the connection settings, only `pipeline.json` differs, and only in the GUIDs. Whitespace-only differences elsewhere are fine.
-- Check these in the Preview or the diff:
-  - **Row 1:** `SalesOrderLine.sql` has `PRIMARY KEY (SalesOrderID, ProductID)`.
-  - **Rows 1–3:** no file contains `DECIMAL(, )`. Decimals without precision become `DECIMAL(18, 2)`.
-  - **Row 3:** `CustomerWithOrderCount.sql` has `Customer_ID INT NOT NULL`. `OrderWithCustomerData.sql` has `CustomerName VARCHAR(250)`.
-  - **Row 4:** `JuiceERP_CustomerWithOrderCount.sql` ends with `GROUP BY Customer.CustomerID`. `OrderWithCustomerDataMapping.sql` has no `GROUP BY`.
-  - **Row 5:** each procedure does `TRUNCATE TABLE` and then `INSERT` inside a transaction.
-  - **Row 8:** `pipeline.json` contains six activities: `staging_customer`, `load_customer`, `staging_salesorder`, `load_salesorder`, `dwh_load_orderwithcustomerdata` and `dwh_load_customerwithordercount`. The two `load_*` sinks have a `TRUNCATE TABLE` pre-copy script.
-- There must be no `source_entities/CustomerWithOrderCount.sql` or `source_entities/OrderWithCustomerData.sql`.
+## 4. Deploy to the Warehouse
 
-### Test a template change
+In the Warehouse, open **New SQL query** and run, in this order:
 
-To check that the templates follow the model, change the model and look at the Preview. Undo the change afterwards.
+1. `Fabric/setup.sql`
+2. `CrossGenerate/target/source/JuiceERP.sql`, `OptimalERP.sql` and `PreciseFinance.sql`
+3. `CrossGenerate/target/dwh/tables.sql`, then `views.sql`, then `load_procedures.sql`
 
-- **Aggregation:** in mapping `OrderWithCustomerDataMapping`, give `CustomerName` the expression `MAX(CONCAT_WS(' ', Customer.FirstName, Customer.LastName))`. The row 4 Preview now ends with `GROUP BY SalesOrder.SalesOrderID, SalesOrder.OrderDate`.
-- **Datatypes:** give `SalesOrderLine.ItemPrice` a precision of 10 and a scale of 4. The row 1 Preview shows `ItemPrice DECIMAL(10, 4)`.
-- **Pipeline:** add a mapping to ExampleDwh that uses `JuiceERP.Product`. The row 8 Preview gets `staging_product`, `load_product` and a new `dwh_load_*` activity that depends on `load_product`.
+Every script can be run again.
 
-Commit and push the generated files. They are the hand-off to the Fabric side.
+## 5. Upload the seed data and load the pipeline
 
-## Part 3: Deploy to the Fabric SQL database
+1. In the Lakehouse, create the folder `Files/seeds` and upload the ten files from `Fabric/seeds`.
+2. Open the Data pipeline, click **Edit JSON** (`{}`), paste the content of `CrossGenerate/target/pipeline.json`, click **OK**, then **Save**.
 
-Open the SQL database in Fabric (**New query**) and run, in this order:
+## 6. Run and verify
 
-1. `Fabric/setup.sql`: creates the `staging`, `SourceVault` and `dwh` schemas.
-2. All files in `CrossGenerate/target/source_entities/`.
-3. All files in `CrossGenerate/target/dwh_entities/`.
-4. All files in `CrossGenerate/target/entity_mappings/`. The views need the `SourceVault` tables.
-5. All files in `CrossGenerate/target/load_procedures/`. The procedures need the views and the `dwh` tables.
-
-Every script can be run again. The table scripts drop and recreate their table, so after changing a table, run the pipeline again.
-
-## Part 4: Load the pipeline and the seed data
-
-1. Open the Data pipeline, click **Edit JSON** (`{}`), replace the content with `CrossGenerate/target/pipeline.json`, and click **OK**. The canvas shows two copy chains that both lead into the two stored procedure activities.
-2. In the Lakehouse, create the folder `Files/seeds` and upload `Fabric/seeds/seed_customer.csv` and `Fabric/seeds/seed_salesorder.csv`. Use the empty files in `CrossGenerate/target/seeds/` as a starting point for other entities.
-
-## Part 5: Run and verify
-
-1. **Run** the pipeline. All six activities should succeed.
-2. Check the result in the SQL database:
+1. **Run** the pipeline. All 25 activities should succeed.
+2. Run `Fabric/verify.sql` in the Warehouse. It returns two result sets, deploy checks and data checks. Every check should show **PASS**, and the summary rows **DEPLOY CHECKS** and **DATA CHECKS** sum them up. The checks cover the deployed objects, the row counts of every layer, duplicate keys, and one value for each mapping technique: joins across systems, expressions, constants, and an aggregate with `GROUP BY`.
+3. Run the pipeline and `verify.sql` once more: a full reload can be repeated without duplicates.
 
 ```sql
-SELECT * FROM dwh.CustomerWithOrderCount ORDER BY Customer_ID;
--- Customer_ID | OrderCount
--- 1           | 2
--- 2           | 1
--- 3           | 0        <- customer without orders, thanks to the LEFT JOIN
-
-SELECT * FROM dwh.OrderWithCustomerData ORDER BY SalesOrderID;
--- SalesOrderID | Orderdate  | CustomerName
--- 1001         | 2026-01-15 | Thomas Anderson
--- 1002         | 2026-02-03 | Thomas Anderson
--- 1003         | 2026-02-20 | Adam Smith
+SELECT id, Name, ContactPerson, CreditLimit FROM dwh.Customer ORDER BY id;
+-- 1    Anderson Juice Bar   Thomas Anderson   1000.00   from JuiceERP + PreciseFinance
+-- 101  Green Grocers BV     Eva de Vries      2500.00   from OptimalERP + PreciseFinance
+-- ...
 ```
 
-3. **Run the pipeline a second time.** It must succeed again with the same row counts. This proves that the truncate and full reload work and that no primary key violation occurs.
+## 7. Make a change
+
+Change a mapping in CrossModel, generate again, check the diff, redeploy the changed files and run the pipeline. A new mapping automatically gets its view, its place in the load procedure of its target table, and the pipeline activities it depends on.
 
 ## Troubleshooting
 
-| Symptom | Cause and fix |
-| --- | --- |
-| `staging_*` fails: file not found | The seed file name must be `seed_<entity id in lowercase>.csv`, in `Files/seeds` of the Lakehouse set in `lakehouseGuid`. |
-| `load_*` fails: conversion failed | A seed value doesn't match the model datatype. Use `yyyy-MM-dd` for dates and `.` as the decimal separator. |
-| `load_*` fails: invalid object name `SourceVault.<Entity>` | The table DDL was not deployed (Part 3, step 2). |
-| `dwh_load_*` shows no connection after **Edit JSON** | Add a **Stored procedure** activity in the pipeline editor, select the SQL database, and open **Edit JSON**. Copy that activity's connection block into the `dwh_load_*` activity of `CrossGenerate/template/pipeline.json` (in the template, it comes from the `sqlConnection` macro), then generate again. |
-| `dwh_load_*` fails: could not find stored procedure | Part 3, step 5 was skipped, or it ran before the views existed. |
-| A view fails: column is invalid in the select list | An aggregate function in an expression was not detected. Add it to `aggregateFunctions` in `entity_mapping.sql`. |
-| A new mapping is missing from the pipeline | The pipeline is generated per data model. Generate row 8 again for the data model that contains the mapping. |
+The README of the example has a troubleshooting table. The most common issues:
+
+- **The query editor gives a syntax error near `GO`:** run the scripts from VS Code (MSSQL extension) or SSMS, connected to the Warehouse's SQL connection string.
+- **The pipeline shows no connection after Edit JSON:** a placeholder was not replaced, or the connection blocks need to match your Fabric version. The README explains how to copy them from an activity you create in the editor.
+- **A load fails with a conversion error:** a seed value doesn't match the model datatype. Use `yyyy-MM-dd` for dates and `.` as the decimal separator. The previous data is kept.

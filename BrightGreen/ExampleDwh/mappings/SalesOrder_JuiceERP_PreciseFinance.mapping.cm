@@ -1,0 +1,30 @@
+mapping:
+    id: SalesOrder_JuiceERP_PreciseFinance
+    sources:
+      - id: SalesOrderSource
+        entity: JuiceERP.SalesOrder
+        join: from
+      - id: SalesOrderLineSource
+        entity: JuiceERP.SalesOrderLine
+        join: left-join
+        dependencies:
+          - SalesOrderSource
+        conditions:
+          - SalesOrderSource.SalesOrderID = SalesOrderLineSource.SalesOrderID
+    target:
+        entity: SalesOrder
+        mappings:
+          - attribute: ^id
+            sources:
+              - SalesOrderSource.SalesOrderID
+          - attribute: OrderDate
+            sources:
+              - SalesOrderSource.OrderDate
+          - attribute: TotalAmount
+            sources:
+              - SalesOrderLineSource.Quantity
+              - SalesOrderLineSource.ItemPrice
+            expression: "COALESCE(SUM({{SalesOrderLineSource.Quantity}} * {{SalesOrderLineSource.ItemPrice}}), 0)"
+          - attribute: CustomerId
+            sources:
+              - SalesOrderSource.CustomerID

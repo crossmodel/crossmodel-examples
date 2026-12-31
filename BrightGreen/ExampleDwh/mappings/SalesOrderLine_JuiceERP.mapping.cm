@@ -1,0 +1,31 @@
+mapping:
+  id: SalesOrderLine_JuiceERP
+  sources:
+  - id: SalesOrderLineSource
+    entity: JuiceERP.SalesOrderLine
+    join: from
+  target:
+    entity: SalesOrderLine
+    mappings:
+    - attribute: ^id
+      sources:
+        - SalesOrderLineSource.SalesOrderID
+        - SalesOrderLineSource.ProductID
+      expression: "{{SalesOrderLineSource.SalesOrderID}} * 1000 + {{SalesOrderLineSource.ProductID}}"
+    - attribute: SalesOrderId
+      sources:
+        - SalesOrderLineSource.SalesOrderID
+    - attribute: ProductId
+      sources:
+        - SalesOrderLineSource.ProductID
+    - attribute: Quantity
+      sources:
+        - SalesOrderLineSource.Quantity
+    - attribute: UnitPrice
+      sources:
+        - SalesOrderLineSource.ItemPrice
+    - attribute: LineTotal
+      sources:
+        - SalesOrderLineSource.Quantity
+        - SalesOrderLineSource.ItemPrice
+      expression: "{{SalesOrderLineSource.Quantity}} * {{SalesOrderLineSource.ItemPrice}}"
